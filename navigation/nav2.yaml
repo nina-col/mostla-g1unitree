@@ -1,0 +1,163 @@
+amcl:
+  ros__parameters:
+    base_frame_id: base_link
+    odom_frame_id: odom
+    global_frame_id: map
+    scan_topic: /scan
+    robot_model_type: nav2_amcl::DifferentialMotionModel
+    laser_min_range: 0.25
+    laser_max_range: 8.0
+    update_min_d: 0.10
+    update_min_a: 0.10
+    transform_tolerance: 0.4
+
+bt_navigator:
+  ros__parameters:
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: /odom
+
+controller_server:
+  ros__parameters:
+    controller_frequency: 10.0
+    odom_topic: /odom
+    controller_plugins: ["FollowPath"]
+    goal_checker_plugins: ["goal_checker"]
+    progress_checker_plugin: progress_checker
+    goal_checker:
+      plugin: nav2_controller::SimpleGoalChecker
+      xy_goal_tolerance: 0.20
+      yaw_goal_tolerance: 0.25
+    progress_checker:
+      plugin: nav2_controller::SimpleProgressChecker
+      required_movement_radius: 0.10
+      movement_time_allowance: 12.0
+    FollowPath:
+      plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+      desired_linear_vel: 0.12
+      lookahead_dist: 0.45
+      rotate_to_heading_angular_vel: 0.25
+      max_angular_accel: 0.35
+      use_rotate_to_heading: true
+      allow_reversing: false
+      use_collision_detection: true
+
+planner_server:
+  ros__parameters:
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: nav2_navfn_planner/NavfnPlanner
+      allow_unknown: false
+      tolerance: 0.20
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 4
+      height: 4
+      resolution: 0.05
+      # Ajusta el radio a la envolvente medida del G1 durante marcha y giro.
+      robot_radius: 0.40
+      update_frequency: 10.0
+      publish_frequency: 3.0
+      plugins: ["obstacle_layer", "inflation_layer"]
+      obstacle_layer: &obstacle
+        plugin: nav2_costmap_2d::ObstacleLayer
+        observation_sources: scan
+        scan:
+          topic: /scan
+          data_type: LaserScan
+          marking: true
+          clearing: true
+          inf_is_valid: false
+          obstacle_max_range: 5.0
+          raytrace_max_range: 6.0
+      inflation_layer: &inflation
+        plugin: nav2_costmap_2d::InflationLayer
+        inflation_radius: 0.65
+        cost_scaling_factor: 3.0
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      global_frame: map
+      robot_base_frame: base_link
+      # Ajusta el radio a la envolvente medida del G1 durante marcha y giro.
+      robot_radius: 0.40
+      track_unknown_space: true
+      resolution: 0.05
+      update_frequency: 3.0
+      publish_frequency: 1.0
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer:
+        plugin: nav2_costmap_2d::StaticLayer
+        map_subscribe_transient_local: true
+      obstacle_layer: *obstacle
+      inflation_layer: *inflation
+
+behavior_server:
+  ros__parameters:
+    global_frame: odom
+    robot_base_frame: base_link
+    behavior_plugins: ["spin", "backup", "wait"]
+    max_rotational_vel: 0.25
+    min_rotational_vel: 0.10
+    rotational_acc_lim: 0.35
+    spin:
+      plugin: nav2_behaviors/Spin
+    backup:
+      plugin: nav2_behaviors/BackUp
+    wait:
+      plugin: nav2_behaviors/Wait
+
+velocity_smoother:
+  ros__parameters:
+    smoothing_frequency: 20.0
+    feedback: OPEN_LOOP
+    max_velocity: [0.12, 0.0, 0.25]
+    min_velocity: [-0.10, 0.0, -0.25]
+    max_accel: [0.25, 0.0, 0.35]
+    max_decel: [-0.35, 0.0, -0.45]
+    velocity_timeout: 0.3
+    odom_topic: /odom
+
+collision_monitor:
+  ros__parameters:
+    base_frame_id: base_link
+    odom_frame_id: odom
+    # En Humble, /cmd_vel recibe la salida del suavizador y las recuperaciones.
+    cmd_vel_in_topic: /cmd_vel
+    cmd_vel_out_topic: /g1/nav_vel
+    source_timeout: 0.35
+    transform_tolerance: 0.15
+    base_shift_correction: true
+    stop_pub_timeout: 1.0
+    # Valida ambos radios con la cobertura LiDAR y la distancia real de parada.
+    polygons: ["stop_zone", "slow_zone"]
+    stop_zone:
+      type: circle
+      radius: 0.60
+      action_type: stop
+      max_points: 2
+      visualize: true
+      polygon_pub_topic: /g1/stop_zone
+    slow_zone:
+      type: circle
+      radius: 0.85
+      action_type: slowdown
+      slowdown_ratio: 0.5
+      max_points: 2
+      visualize: true
+      polygon_pub_topic: /g1/slow_zone
+    observation_sources: ["scan"]
+    scan:
+      type: scan
+      topic: /scan
+      enabled: true
+
+map_server:
+  ros__parameters:
+    yaml_filename: ""
