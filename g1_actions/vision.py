@@ -19,12 +19,15 @@ def camera_image(args):
     from teleimager.client import TeleImageClient
 
     camera = TeleImageClient(
-        "head_camera", server_host=args.camera_host, color_port=args.camera_port
+        "head_camera",
+        server_host=args.camera_host,
+        color_port=args.camera_port,
+        request_bgr=True,
     )
     try:
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            frame = camera.get_frame(request_bgr=True).bgr
+            frame = camera.get_frame().bgr
             if frame is not None:
                 return frame
             time.sleep(0.05)
