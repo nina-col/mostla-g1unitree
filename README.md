@@ -25,6 +25,16 @@ python g1.py vision --camera-host 192.168.123.164 --categories config/categorias
 
 El diagnóstico consulta el servicio de marcha y lee el estado DDS de ambas manos sin enviar órdenes de movimiento. Si falla únicamente el estado de las manos, repite con `--low-frequency`. La visión devuelve un JSON con clase, categoría, confianza y caja en píxeles. `--roi X Y ANCHO ALTO` recorta la imagen a la estación de trabajo. Si se usa, las coordenadas de las cajas son relativas al recorte.
 
+## Voz
+
+El comando `hablar` usa el servicio de audio integrado del G1 a través de Unitree SDK2. Requiere que el G1 esté conectado por DDS y que la interfaz indicada sea la Ethernet del robot:
+
+```bash
+python g1.py hablar --interface enp2s0 "Hola, soy el robot G1"
+```
+
+El SDK oficial ofrece `--speaker 0` para chino y `--speaker 1` para inglés; se usa inglés por defecto. El envío del texto confirma que el servicio aceptó la solicitud, pero no detecta por sí solo si el altavoz está audible.
+
 ## Clasificación por visión
 
 Coloca un solo objeto en la región de inspección. Ajusta `--roi` a tu imagen y presenta el objeto al robot. El programa muestra la categoría y la bandeja correspondiente. El control de los dedos está desactivado. El comando `mano` solo lee el estado DDS.
@@ -58,5 +68,6 @@ Sigue ejecutando los comandos desde `g1.py`. Cada módulo contiene la lógica de
 | [vision.py](g1_actions/vision.py) | Captura desde TeleImager y detección con YOLO. |
 | [clasificacion.py](g1_actions/clasificacion.py) | Criterios para aceptar un objeto e indicar su bandeja. Las categorías se ajustan en `config/categorias.json`. |
 | [marcha.py](g1_actions/marcha.py) | Ejecución de tramos temporizados. La rutina se ajusta en `config/ruta.json`. |
+| [hablar.py](g1_actions/hablar.py) | Síntesis de voz en el altavoz integrado mediante el servicio de audio del G1. |
 | [common.py](g1_actions/common.py) | Conexión compartida con el SDK y validación de parámetros. |
 | [navigation/](navigation/README.md) | Mapeo, localización, evasión de obstáculos y destinos por nombre. |

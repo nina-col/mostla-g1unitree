@@ -6,6 +6,7 @@ import sys
 
 from g1_actions.clasificacion import sort_object
 from g1_actions.diagnostico import check_robot
+from g1_actions.hablar import speak
 from g1_actions.mano import HAND_SIDES, inspect_hand
 from g1_actions.marcha import walk
 from g1_actions.vision import detect
@@ -58,6 +59,13 @@ def main():
     sorting = commands.add_parser("clasificar")
     add_vision(sorting)
     sorting.set_defaults(run=sort_object)
+
+    speech = commands.add_parser("hablar", help="Pronuncia texto con el altavoz del G1")
+    add_dds(speech)
+    speech.add_argument("--speaker", type=int, choices=(0, 1), default=1,
+                        help="Voz SDK: 0 chino, 1 inglés (predeterminada)")
+    speech.add_argument("text", nargs="+", help="Texto que pronunciará el G1")
+    speech.set_defaults(run=speak)
 
     args = parser.parse_args()
     if getattr(args, "execute", False) and not args.interface:
