@@ -1,92 +1,23 @@
-import asyncio
-import edge_tts
-import speech_recognition as sr
-from anthropic import Anthropic
-import os
-import wave
-import time
+"""Síntesis de voz en el altavoz integrado del Unitree G1."""
 
-anthropic = Anthropic(api_key="ANTHROPIC_API_KEY")
-historial = []
+from .common import check_rpc, initialize
 
-SYSTEM = """Eres un perro robot cuadrúpedo amigable del Tec de Monterrey.
-Tu nombre es Escuincle. Respondes breve en español.
-Máximo 2 oraciones por respuesta. Eres amable. Nunca uses emojis"""
 
-DEVICE = "plughw:2,0"
+def speak(args):
+    """Envía texto al servicio de audio del G1 mediante Unitree SDK2."""
+    from unitree_sdk2py.g1.audio.g1_audio_client import AudioClient
 
-def grabar_audio(duracion=5):
-    print(f"[LOG] Grabando {duracion} segundos...")
-    cmd = f"arecord -D {DEVICE} -d {duracion} -f S16_LE -r 48000 -c 1 /tmp/pregunta.wav"
-    os.system(cmd)
-    try:
-        with wave.open("/tmp/pregunta.wav", "rb") as w:
-            print(f"[LOG] WAV: channels={w.getnchannels()}, rate={w.getframerate()}, frames={w.getnframes()}")
-    except Exception as e:
-        print(f"[LOG] Error leyendo WAV: {e}")
+    text = " ".join(args.text).strip()
+    if not text:
+        raise ValueError("Escribe el texto que debe pronunciar el G1")
 
-def transcribir():
-    print("[LOG] Transcribiendo...")
-    recognizer = sr.Recognizer()
-    recognizer.energy_threshold = 300
-    with sr.AudioFile("/tmp/pregunta.wav") as source:
-        audio = recognizer.record(source)
-    try:
-        texto = recognizer.recognize_google(audio, language="es-MX")
-        print(f"[LOG] Transcripcion: {texto}")
-        return texto
-    except sr.UnknownValueError:
-        print("[LOG] No se entendio el audio")
-        return None
-    except sr.RequestError as e:
-        print(f"[LOG] Error de red: {e}")
-        return None
+    initialize(args.interface)
+    client = AudioClient()
+    client.SetTimeout(10.0)
+    client.Init()
 
-def responder(texto):
-    print(f"[LOG] Enviando a Claude: {texto}")
-    historial.append({"role": "user", "content": texto})
-    response = anthropic.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=200,
-        system=SYSTEM,
-        messages=historial
-    )
-    respuesta = response.content[0].text
-    historial.append({"role": "assistant", "content": respuesta})
-    print(f"[LOG] Claude: {respuesta}")
-    return respuesta
-
-async def generar_voz(texto):
-    print("[LOG] Generando voz...")
-    communicate = edge_tts.Communicate(texto, "es-MX-DaliaNeural")
-    await communicate.save("/tmp/respuesta.mp3")
-    os.system("ffmpeg -y -i /tmp/respuesta.mp3 -ar 48000 -ac 1 -f wav /tmp/respuesta.wav -loglevel quiet")
-
-def reproducir_audio():
-    print("[LOG] Reproduciendo...")
-    os.system(f"amixer -c 0 set PCM 11 unmute 2>/dev/null")
-    os.system(f"aplay -D {DEVICE} /tmp/respuesta.wav")
-
-def main():
-    os.system("pulseaudio --kill 2>/dev/null")
-    time.sleep(2)
-    print("Escuincle listo! Presiona Enter para hablar, Ctrl+C para salir.")
-    while True:
-        try:
-            input("\nPresiona Enter para escuchar...")
-            grabar_audio()
-            texto = transcribir()
-            if not texto:
-                print("No entendi, intenta de nuevo.")
-                continue
-            print(f"Escuche: {texto}")
-            respuesta = responder(texto)
-            print(f"Escuincle: {respuesta}")
-            asyncio.run(generar_voz(respuesta))
-            reproducir_audio()
-        except KeyboardInterrupt:
-            print("\nApagando Escuincle...")
-            break
-
-if __name__ == "__main__":
-    main()
+    # El cliente Python oficial actualiza tts_index con += self.tts_index,
+    # lo que deja el índice en cero si se usa tal cual. Sembrarlo evita ese caso.
+    client.tts_index = 1
+    check_rpc(client.TtsMaker(text, args.speaker), "Síntesis de voz del G1")
+    print("Solicitud de voz aceptada por el G1")

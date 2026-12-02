@@ -2,7 +2,6 @@
 
 import json
 import time
-import cv2
 
 from .common import bounded, read_json
 
@@ -19,10 +18,23 @@ def camera_image(args):
 
     from teleimager.client import TeleImageClient
 
+    color_port = args.camera_port
+    if color_port is None:
+        cameras, _ = TeleImageClient.scan(server_host=args.camera_host)
+        config = cameras.get("head_camera")
+        if not config or not config.get("enable_color_zmq"):
+            raise RuntimeError(
+                "TeleImager no anuncia head_camera con enable_color_zmq activo; "
+                "revisa la configuración del servidor"
+            )
+        color_port = config.get("color_zmq_port")
+        if not isinstance(color_port, int):
+            raise RuntimeError("TeleImager no publicó un color_zmq_port válido para head_camera")
+
     camera = TeleImageClient(
         "head_camera",
         server_host=args.camera_host,
-        color_port=args.camera_port,
+        color_port=color_port,
         request_bgr=True,
     )
     try:

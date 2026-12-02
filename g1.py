@@ -25,7 +25,8 @@ def add_vision(parser):
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--image")
     source.add_argument("--camera-host")
-    parser.add_argument("--camera-port", type=int, default=55555)
+    parser.add_argument("--camera-port", type=int,
+                        help="Puerto ZMQ de color; si se omite, se descubre en TeleImager")
     parser.add_argument("--model", default="yolo26n.pt")
     parser.add_argument("--confidence", type=float, default=0.55)
     parser.add_argument("--categories")
